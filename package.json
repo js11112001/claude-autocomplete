@@ -1,0 +1,140 @@
+{
+  "name": "claude-autocomplete",
+  "displayName": "Claude Autocomplete (Unofficial)",
+  "description": "Automatic inline code suggestions from Claude, using your Claude Code login (Claude Pro/Max). Community project, not affiliated with Anthropic.",
+  "author": "Jagjit",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/js11112001/claude-autocomplete"
+  },
+  "bugs": {
+    "url": "https://github.com/js11112001/claude-autocomplete/issues"
+  },
+  "homepage": "https://github.com/js11112001/claude-autocomplete#readme",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeAutocomplete.toggle",
+        "title": "Claude Autocomplete: Toggle On/Off"
+      },
+      {
+        "command": "claudeAutocomplete.trigger",
+        "title": "Claude Autocomplete: Suggest Now"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "claudeAutocomplete.trigger",
+        "key": "alt+\\",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Autocomplete",
+      "properties": {
+        "claudeAutocomplete.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline completions from Claude."
+        },
+        "claudeAutocomplete.autoTrigger": {
+          "type": "boolean",
+          "default": true,
+          "description": "Suggest automatically when you pause typing. Alt+ always asks for a suggestion right away."
+        },
+        "claudeAutocomplete.debounceMs": {
+          "type": "number",
+          "default": 750,
+          "minimum": 0,
+          "description": "How long to wait after you stop typing before asking Claude. Higher values use less of your plan limits."
+        },
+        "claudeAutocomplete.model": {
+          "type": "string",
+          "default": "haiku",
+          "enum": [
+            "haiku",
+            "sonnet",
+            "opus"
+          ],
+          "enumDescriptions": [
+            "Fastest, uses the least of your plan limits (recommended).",
+            "Better suggestions, slower.",
+            "Best suggestions, slowest and uses the most of your limits."
+          ],
+          "description": "Claude model used for suggestions."
+        },
+        "claudeAutocomplete.effort": {
+          "type": "string",
+          "default": "low",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "description": "Reasoning effort. 'low' keeps latency down."
+        },
+        "claudeAutocomplete.claudeCodePath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the claude executable. Leave empty to find it automatically."
+        },
+        "claudeAutocomplete.contextLinesBefore": {
+          "type": "number",
+          "default": 200,
+          "description": "Lines of code before the cursor sent as context."
+        },
+        "claudeAutocomplete.contextLinesAfter": {
+          "type": "number",
+          "default": 60,
+          "description": "Lines of code after the cursor sent as context."
+        },
+        "claudeAutocomplete.disabledLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "plaintext",
+            "markdown"
+          ],
+          "description": "Language IDs where completions are turned off."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "package": "vsce package --allow-missing-repository",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "*",
+    "typescript": "*"
+  },
+  "keywords": [
+    "claude",
+    "claude code",
+    "autocomplete",
+    "ai",
+    "completion",
+    "copilot",
+    "claude pro"
+  ]
+}
