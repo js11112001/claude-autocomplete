@@ -1,29 +1,88 @@
-import { spawn } from "child_process";
+import { ChildProcessWithoutNullStreams, spawn } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { CompletionBackend, CompletionRequest, SYSTEM_PROMPT, buildUserPrompt, cleanCompletion } from "./common";
+import { CompletionBackend, CompletionRequest, Effort, SYSTEM_PROMPT, buildUserPrompt, cleanCompletion } from "./common";
+
+const WARM_IDLE_MS = 3 * 60_000;
+
+interface WarmProcess {
+  child: ChildProcessWithoutNullStreams;
+  effort: Effort;
+  failed: boolean;
+  idleTimer: NodeJS.Timeout;
+}
 
 export class ClaudeCodeCompletionClient implements CompletionBackend {
   readonly kind = "claudeCode" as const;
+  private warm?: WarmProcess;
+  private disposed = false;
 
   constructor(private binary: string, private model: string) {}
 
-  complete(req: CompletionRequest): Promise<string> {
+  prewarm(effort: Effort) {
+    if (this.disposed || (this.warm && this.isUsable(this.warm, effort))) return;
+    this.discardWarm();
+    const child = this.spawnProcess(effort);
+    const warm: WarmProcess = {
+      child,
+      effort,
+      failed: false,
+      idleTimer: setTimeout(() => {
+        if (this.warm === warm) this.discardWarm();
+      }, WARM_IDLE_MS),
+    };
+    child.on("error", () => (warm.failed = true));
+    child.on("exit", () => (warm.failed = true));
+    this.warm = warm;
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.discardWarm();
+  }
+
+  private isUsable(w: WarmProcess, effort: Effort) {
+    return !w.failed && w.effort === effort && w.child.exitCode === null && !w.child.killed;
+  }
+
+  private discardWarm() {
+    if (!this.warm) return;
+    clearTimeout(this.warm.idleTimer);
+    this.warm.child.kill();
+    this.warm = undefined;
+  }
+
+  private takeProcess(effort: Effort): ChildProcessWithoutNullStreams {
+    const w = this.warm;
+    if (w && this.isUsable(w, effort)) {
+      clearTimeout(w.idleTimer);
+      this.warm = undefined;
+      return w.child;
+    }
+    this.discardWarm();
+    return this.spawnProcess(effort);
+  }
+
+  private spawnProcess(effort: Effort): ChildProcessWithoutNullStreams {
     const args = [
       "-p",
       "--output-format", "text",
       "--model", this.model,
-      "--effort", req.effort,
+      "--effort", effort,
       "--system-prompt", SYSTEM_PROMPT,
       "--tools", "",
       "--strict-mcp-config",
       "--no-session-persistence",
     ];
+    return spawn(this.binary, args, { cwd: os.tmpdir(), windowsHide: true });
+  }
 
-    return new Promise((resolve, reject) => {
+  complete(req: CompletionRequest): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
       if (req.signal.aborted) return reject(new AbortError());
-      const child = spawn(this.binary, args, { cwd: os.tmpdir(), windowsHide: true });
+      const child = this.takeProcess(req.effort);
+      setTimeout(() => this.prewarm(req.effort), 0);
       let stdout = "";
       let stderr = "";
       const timer = setTimeout(() => {

@@ -28,6 +28,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     status,
+    { dispose: () => backend?.dispose?.() },
     vscode.languages.registerInlineCompletionItemProvider({ pattern: "**" }, provider),
 
     vscode.commands.registerCommand("claudeAutocomplete.toggle", async () => {
@@ -41,6 +42,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("claudeAutocomplete")) {
+        backend?.dispose?.();
         backend = undefined;
         provider.clearCache();
         void refreshStatus();

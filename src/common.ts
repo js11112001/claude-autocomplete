@@ -12,6 +12,8 @@ export interface CompletionRequest {
 export interface CompletionBackend {
   readonly kind: "claudeCode";
   complete(req: CompletionRequest): Promise<string>;
+  prewarm?(effort: Effort): void;
+  dispose?(): void;
 }
 
 export const SYSTEM_PROMPT = `You are a code completion engine inside a code editor.

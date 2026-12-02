@@ -50,12 +50,15 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
       return cached ? [new vscode.InlineCompletionItem(cached, new vscode.Range(position, position))] : undefined;
     }
 
+    const effort = cfg.get<Effort>("effort", "low");
+    const backend = await this.getBackend();
+    backend?.prewarm?.(effort);
+
     if (isAutomatic) {
-      await new Promise((r) => setTimeout(r, cfg.get<number>("debounceMs", 750)));
+      await new Promise((r) => setTimeout(r, cfg.get<number>("debounceMs", 400)));
       if (token.isCancellationRequested) return;
     }
 
-    const backend = await this.getBackend();
     if (!backend) {
       this.status.set("missing");
       if (!isAutomatic) this.showError(NOT_FOUND_MESSAGE, true);
@@ -74,7 +77,7 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
         fileName: vscode.workspace.asRelativePath(document.uri),
         prefix,
         suffix,
-        effort: cfg.get<Effort>("effort", "low"),
+        effort,
         signal: controller.signal,
       });
       this.remember(cacheKey, completion);
