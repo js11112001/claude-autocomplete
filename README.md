@@ -29,13 +29,15 @@ Choose one:
 
 ### 2. Install Claude Autocomplete
 
-Download `claude-autocomplete-<version>.vsix` from the [Releases](../../releases) page. Then do one of the following:
+In VS Code, open Extensions (`Ctrl+Shift+X`), search for **Claude Autocomplete**, and click **Install**.
 
-- In VS Code, open Extensions (`Ctrl+Shift+X`). Click the `...` menu at the top, choose **Install from VSIX...**, and pick the file.
-- Or run:
-  ```bash
-  code --install-extension claude-autocomplete-<version>.vsix
-  ```
+Or run:
+
+```bash
+code --install-extension jagjitsingh.claude-autocomplete
+```
+
+You can also download the `.vsix` from the [Releases](https://github.com/js11112001/claude-autocomplete/releases) page and use **Extensions → `...` → Install from VSIX...**.
 
 ### 3. Start coding
 
