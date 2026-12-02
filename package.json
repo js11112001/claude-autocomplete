@@ -3,7 +3,7 @@
   "displayName": "Claude Autocomplete (Unofficial)",
   "description": "Automatic inline code suggestions from Claude, using your Claude Code login (Claude Pro/Max). Community project, not affiliated with Anthropic.",
   "author": "Jagjit",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "jagjitsingh",
   "license": "MIT",
   "repository": {

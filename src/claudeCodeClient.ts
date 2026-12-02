@@ -67,7 +67,9 @@ export class ClaudeCodeCompletionClient implements CompletionBackend {
   private spawnProcess(effort: Effort): ChildProcessWithoutNullStreams {
     const args = [
       "-p",
-      "--output-format", "text",
+      "--input-format", "stream-json",
+      "--output-format", "stream-json",
+      "--verbose",
       "--model", this.model,
       "--effort", effort,
       "--system-prompt", SYSTEM_PROMPT,
@@ -106,16 +108,38 @@ export class ClaudeCodeCompletionClient implements CompletionBackend {
         clearTimeout(timer);
         req.signal.removeEventListener("abort", onAbort);
         if (req.signal.aborted) return;
-        if (code !== 0) {
-          reject(new ClaudeCodeError(code, (stderr || stdout).trim()));
+        const result = parseResult(stdout);
+        if (code !== 0 || !result || result.is_error || typeof result.result !== "string") {
+          const detail = (typeof result?.result === "string" && result.result) || stderr || stdout;
+          reject(new ClaudeCodeError(code, detail.trim()));
           return;
         }
-        resolve(cleanCompletion(stdout, req.prefix, req.suffix));
+        resolve(cleanCompletion(result.result, req.prefix, req.suffix));
       });
 
-      child.stdin.end(buildUserPrompt(req));
+      const message = { type: "user", message: { role: "user", content: buildUserPrompt(req) } };
+      child.stdin.end(JSON.stringify(message) + "\n");
     });
   }
+}
+
+interface ResultMessage {
+  type: "result";
+  is_error?: boolean;
+  result?: unknown;
+}
+
+function parseResult(stdout: string): ResultMessage | undefined {
+  for (const line of stdout.split(/\r?\n/).reverse()) {
+    if (!line.trim()) continue;
+    try {
+      const msg = JSON.parse(line);
+      if (msg && msg.type === "result") return msg as ResultMessage;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
 }
 
 export class AbortError extends Error {
