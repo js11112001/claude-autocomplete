@@ -63,7 +63,7 @@ Open any code file and start typing. When you pause, a suggestion appears.
 |---|---|---|
 | `claudeAutocomplete.enabled` | `true` | Turn suggestions on or off. |
 | `claudeAutocomplete.autoTrigger` | `true` | Suggest automatically when you pause typing. |
-| `claudeAutocomplete.debounceMs` | `400` | How long to wait after you stop typing. |
+| `claudeAutocomplete.debounceMs` | `200` | How long to wait after you stop typing. |
 | `claudeAutocomplete.model` | `haiku` | `haiku` (fastest), `sonnet` or `opus` (best, slowest). |
 | `claudeAutocomplete.effort` | `low` | `low`, `medium` or `high`. Higher is slower. |
 | `claudeAutocomplete.claudeCodePath` | auto | Path to `claude` if it isn't found automatically. |

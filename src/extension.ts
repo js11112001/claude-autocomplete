@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { CompletionBackend } from "./common";
 import { ClaudeCodeCompletionClient, findClaudeCodeBinary } from "./claudeCodeClient";
-import { ClaudeInlineCompletionProvider, StatusIndicator } from "./provider";
+import { AFTER_ACCEPT_COMMAND, ClaudeInlineCompletionProvider, StatusIndicator } from "./provider";
 
 export function activate(context: vscode.ExtensionContext) {
   const status = new StatusIndicator();
@@ -34,6 +34,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("claudeAutocomplete.toggle", async () => {
       const cfg = vscode.workspace.getConfiguration("claudeAutocomplete");
       await cfg.update("enabled", !cfg.get("enabled", true), vscode.ConfigurationTarget.Global);
+    }),
+
+    vscode.commands.registerCommand(AFTER_ACCEPT_COMMAND, () => {
+      if (!vscode.workspace.getConfiguration("claudeAutocomplete").get("autoTrigger", true)) return;
+      setTimeout(() => vscode.commands.executeCommand("editor.action.inlineSuggest.trigger"), 30);
     }),
 
     vscode.commands.registerCommand("claudeAutocomplete.trigger", () =>

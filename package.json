@@ -3,7 +3,7 @@
   "displayName": "Claude Autocomplete (Unofficial)",
   "description": "Automatic inline code suggestions from Claude, using your Claude Code login (Claude Pro/Max). Community project, not affiliated with Anthropic.",
   "author": "Jagjit",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "jagjitsingh",
   "license": "MIT",
   "repository": {
@@ -58,7 +58,7 @@
         },
         "claudeAutocomplete.debounceMs": {
           "type": "number",
-          "default": 400,
+          "default": 200,
           "minimum": 0,
           "description": "How long to wait after you stop typing before asking Claude. Higher values use less of your plan limits."
         },

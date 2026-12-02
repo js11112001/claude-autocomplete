@@ -3,6 +3,15 @@ import { CompletionBackend, Effort } from "./common";
 import { AbortError, ClaudeCodeError } from "./claudeCodeClient";
 
 const LIMIT_PAUSE_MS = 10 * 60_000;
+const ANCHOR_CONTEXT_CHARS = 500;
+export const AFTER_ACCEPT_COMMAND = "claudeAutocomplete.afterAccept";
+
+interface LastSuggestion {
+  uri: string;
+  anchor: number;
+  before: string;
+  completion: string;
+}
 
 export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionItemProvider {
   private cache = new Map<string, string>();
@@ -10,6 +19,7 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
   private inFlight?: AbortController;
   private lastErrorShown = 0;
   private pausedUntil = 0;
+  private last?: LastSuggestion;
 
   constructor(
     private getBackend: () => Promise<CompletionBackend | undefined>,
@@ -32,6 +42,9 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
     if (isAutomatic && Date.now() < this.pausedUntil) return;
     if (context.selectedCompletionInfo) return;
 
+    const rest = this.continuation(document, position);
+    if (rest) return [makeItem(rest, position)];
+
     const { prefix, suffix } = getContext(
       document,
       position,
@@ -47,7 +60,8 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
     const cacheKey = `${document.uri}|${prefix.slice(-2000)}|${suffix.slice(0, 500)}`;
     const cached = this.cache.get(cacheKey);
     if (cached !== undefined) {
-      return cached ? [new vscode.InlineCompletionItem(cached, new vscode.Range(position, position))] : undefined;
+      if (cached) this.rememberLast(document, position, cached);
+      return cached ? [makeItem(cached, position)] : undefined;
     }
 
     const effort = cfg.get<Effort>("effort", "low");
@@ -55,7 +69,7 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
     backend?.prewarm?.(effort);
 
     if (isAutomatic) {
-      await new Promise((r) => setTimeout(r, cfg.get<number>("debounceMs", 400)));
+      await new Promise((r) => setTimeout(r, cfg.get<number>("debounceMs", 200)));
       if (token.isCancellationRequested) return;
     }
 
@@ -83,7 +97,8 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
       this.remember(cacheKey, completion);
       this.status.set("idle");
       if (token.isCancellationRequested || !completion) return;
-      return [new vscode.InlineCompletionItem(completion, new vscode.Range(position, position))];
+      this.rememberLast(document, position, completion);
+      return [makeItem(completion, position)];
     } catch (err) {
       this.handleError(err);
       return;
@@ -95,7 +110,26 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
 
   clearCache() {
     this.cache.clear();
+    this.last = undefined;
     this.pausedUntil = 0;
+  }
+
+  private rememberLast(document: vscode.TextDocument, position: vscode.Position, completion: string) {
+    const anchor = document.offsetAt(position);
+    this.last = { uri: document.uri.toString(), anchor, before: textBefore(document, anchor), completion };
+  }
+
+  private continuation(document: vscode.TextDocument, position: vscode.Position): string | undefined {
+    const last = this.last;
+    if (!last || last.uri !== document.uri.toString()) return;
+    const offset = document.offsetAt(position);
+    if (offset <= last.anchor) return;
+    if (textBefore(document, last.anchor) !== last.before) return;
+    const typed = document
+      .getText(new vscode.Range(document.positionAt(last.anchor), position))
+      .replace(/\r\n/g, "\n");
+    if (typed.length >= last.completion.length || !last.completion.startsWith(typed)) return;
+    return last.completion.slice(typed.length);
   }
 
   private remember(key: string, value: string) {
@@ -138,6 +172,17 @@ export class ClaudeInlineCompletionProvider implements vscode.InlineCompletionIt
 
 export const NOT_FOUND_MESSAGE =
   "Claude Code not found. Install it (https://claude.com/claude-code), sign in, or set claudeAutocomplete.claudeCodePath.";
+
+function makeItem(text: string, position: vscode.Position) {
+  const item = new vscode.InlineCompletionItem(text, new vscode.Range(position, position));
+  item.command = { command: AFTER_ACCEPT_COMMAND, title: "" };
+  return item;
+}
+
+function textBefore(document: vscode.TextDocument, anchor: number) {
+  const start = document.positionAt(Math.max(0, anchor - ANCHOR_CONTEXT_CHARS));
+  return document.getText(new vscode.Range(start, document.positionAt(anchor)));
+}
 
 function getContext(doc: vscode.TextDocument, pos: vscode.Position, before: number, after: number) {
   const startLine = Math.max(0, pos.line - before);
